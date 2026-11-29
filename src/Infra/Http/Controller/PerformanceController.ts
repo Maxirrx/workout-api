@@ -24,10 +24,6 @@ export class PerformanceController {
 
       const performance = await this.performanceService.findById(id);
 
-      if (!performance) {
-        res.status(404).json({ error: "Performance introuvable" });
-        return;
-      }
 
       res.status(200).json(performance);
     } catch (error) {
@@ -57,10 +53,6 @@ export class PerformanceController {
         id
       });
 
-      if (!performance) {
-        res.status(404).json({ error: "Performance introuvable" });
-        return;
-      }
 
       res.status(200).json(performance);
     } catch (error) {
@@ -78,10 +70,6 @@ export class PerformanceController {
 
       const deleted = await this.performanceService.delete(id);
 
-      if (!deleted) {
-        res.status(404).json({ error: "Performance introuvable" });
-        return;
-      }
 
       res.status(200).json({ deleted: true });
     } catch (error) {

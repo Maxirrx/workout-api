@@ -1,3 +1,4 @@
+import { ApiError } from "../../../Utils/ApiError";
 import { Request, Response, NextFunction } from "express";
 import { injectable } from "tsyringe";
 import { Exercice } from "../../../Domain/Entity/Exercice";
@@ -14,8 +15,7 @@ export class ExerciceController {
       const { name, muscle_1, muscle_2, muscle_3, user, is_public, picture } = req.body;
 
       if (typeof name !== "string" || !muscle_1 || !user || typeof is_public !== "boolean") {
-        res.status(400).json({ error: "Données exercice invalides" });
-        return;
+        throw new ApiError(400, "Données exercice invalides");
       }
 
       const exercice = new Exercice(0, name, muscle_1 as Muscle, muscle_2 as Muscle | undefined, muscle_3 as Muscle | undefined, user as User, is_public, picture);
@@ -33,16 +33,11 @@ export class ExerciceController {
       const id = req.params.id;
 
       if (typeof id !== "string") {
-        res.status(400).json({ error: "id invalide" });
-        return;
+        throw new ApiError(400, "id invalide");
       }
 
       const exercice = await this.exerciceService.findById(Number(id));
 
-      if (!exercice) {
-        res.status(404).json({ error: "Exercice introuvable" });
-        return;
-      }
 
       res.status(200).json({ exercice });
     } catch (error) {
@@ -65,8 +60,7 @@ export class ExerciceController {
       const { id, name, muscle_1, muscle_2, muscle_3, user, is_public, picture } = req.body;
 
       if (id === undefined || typeof name !== "string" || !muscle_1 || !user || typeof is_public !== "boolean") {
-        res.status(400).json({ error: "Données exercice invalides" });
-        return;
+        throw new ApiError(400, "Données exercice invalides");
       }
 
       const exercice = new Exercice(id, name, muscle_1 as Muscle, muscle_2 as Muscle | undefined, muscle_3 as Muscle | undefined, user as User, is_public, picture);
@@ -84,13 +78,12 @@ export class ExerciceController {
       const id = req.params.id;
 
       if (typeof id !== "string") {
-        res.status(400).json({ error: "id invalide" });
-        return;
+        throw new ApiError(400, "id invalide");
       }
 
       const deleted = await this.exerciceService.delete(Number(id));
 
-      res.status(deleted ? 200 : 404).json({ deleted });
+      res.status(200).json({ deleted });
     } catch (error) {
       next(error);
     }

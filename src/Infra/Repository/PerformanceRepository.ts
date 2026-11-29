@@ -59,6 +59,9 @@ export class PerformanceRepository implements IPerformanceRepository {
 
   async findById(id: number): Promise<Performance | undefined> {
     const { rows } = await pool.query(`${this.selectPerformance} WHERE p.id = $1`, [id]);
+    if (!rows[0]) {
+      throw new ApiError(404, "Performance introuvable");
+    }
     return rows[0] && this.makePerformance(rows[0]);
   }
 
@@ -89,11 +92,17 @@ export class PerformanceRepository implements IPerformanceRepository {
       [performance.workout_session.id, performance.exercice.id, performance.weight, performance.rep, performance.time, performance.rest, performance.status !== undefined, performance.status?.id, performance.id]
     );
 
-    return rows[0] && this.findById(Number(rows[0].id));
+    if (!rows[0]) {
+      throw new ApiError(404, "Performance introuvable");
+    }
+    return this.findById(Number(rows[0].id));
   }
 
   async delete(id: number): Promise<boolean> {
     const { rowCount } = await pool.query("DELETE FROM performances WHERE id = $1", [id]);
-    return rowCount === 1;
+    if (rowCount === 0) {
+      throw new ApiError(404, "Performance introuvable");
+    }
+    return true;
   }
 }

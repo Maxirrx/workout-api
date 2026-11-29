@@ -1,3 +1,4 @@
+import { ApiError } from "../../../Utils/ApiError";
 import { Request, Response, NextFunction } from "express";
 import { inject, injectable } from "tsyringe";
 import { User } from "../../../Domain/Entity/User";
@@ -12,8 +13,7 @@ export class UserController {
       const { name, email, password, is_public, is_enable, phone, picture } = req.body;
 
       if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string") {
-        res.status(400).json({ error: "Données utilisateur invalides" });
-        return;
+        throw new ApiError(400, "Données utilisateur invalides");
       }
 
       const user = new User(1, name, email, password, is_public, is_enable, undefined, phone, picture);
@@ -31,8 +31,7 @@ export class UserController {
       const name = req.params.name;
 
       if (typeof name !== "string") {
-        res.status(400).json({ error: "name invalide" });
-        return;
+        throw new ApiError(400, "name invalide");
       }
 
       const exists = await this.userService.findByName(name);
@@ -48,8 +47,7 @@ export class UserController {
       const email = req.params.email;
 
       if (typeof email !== "string") {
-        res.status(400).json({ error: "name invalide" });
-        return;
+        throw new ApiError(400, "name invalide");
       }
 
       const exists = await this.userService.findByEmail(email);
@@ -65,8 +63,7 @@ export class UserController {
       const id = req.params.id;
 
       if (typeof id !== "string") {
-        res.status(400).json({ error: "id invalide" });
-        return;
+        throw new ApiError(400, "id invalide");
       }
 
       const exists = await this.userService.findByID(Number(id));
@@ -105,13 +102,12 @@ export class UserController {
       const id = req.params.id;
 
       if (typeof id !== "string") {
-        res.status(400).json({ error: "id invalide" });
-        return;
+        throw new ApiError(400, "id invalide");
       }
 
       const deleted = await this.userService.delete(Number(id));
 
-      res.status(deleted ? 200 : 404).json({ deleted });
+      res.status(200).json({ deleted });
     } catch (error) {
       next(error);
     }
@@ -122,13 +118,12 @@ export class UserController {
       const id = req.params.id;
 
       if (typeof id !== "string") {
-        res.status(400).json({ error: "id invalide" });
-        return;
+        throw new ApiError(400, "id invalide");
       }
 
       const disabled = await this.userService.disable(Number(id));
 
-      res.status(disabled ? 200 : 404).json({ disabled });
+      res.status(200).json({ disabled });
     } catch (error) {
       next(error);
     }
@@ -139,13 +134,12 @@ export class UserController {
       const id = req.params.id;
 
       if (typeof id !== "string") {
-        res.status(400).json({ error: "id invalide" });
-        return;
+        throw new ApiError(400, "id invalide");
       }
 
       const enabled = await this.userService.enable(Number(id));
 
-      res.status(enabled ? 200 : 404).json({ enabled });
+      res.status(200).json({ enabled });
     } catch (error) {
       next(error);
     }

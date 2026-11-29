@@ -1,3 +1,4 @@
+import { ApiError } from "../../Utils/ApiError";
 import { Image } from "../../Domain/Entity/Image";
 import { Role } from "../../Domain/Entity/Role";
 import { User } from "../../Domain/Entity/User";
@@ -40,171 +41,144 @@ export class userRepository implements IUserRepository {
   }
 
   async findByEmail(email: string): Promise<User | undefined> {
-    try {
-      const result = await pool.query(`${this.selectUser} WHERE u.email = $1`, [email]);
-      if (result.rows.length === 0) {
-        return undefined;
-      }
-      const row = result.rows[0];
-      return await this.makeUserWithRelations(row);
-    } catch (e) {
-      throw new Error("Erreur Database [UserRepository findByEmail]\n" + e);
+    const result = await pool.query(`${this.selectUser} WHERE u.email = $1`, [email]);
+    if (result.rows.length === 0) {
+      return undefined;
     }
+    const row = result.rows[0];
+    return await this.makeUserWithRelations(row);
   }
 
   async findByName(name: string): Promise<User | undefined> {
-    try {
-      const result = await pool.query(`${this.selectUser} WHERE u.name = $1`, [name]);
-      if (result.rows.length === 0) {
-        return undefined;
-      }
-      const row = result.rows[0];
-      return await this.makeUserWithRelations(row);
-    } catch (e) {
-      throw new Error("Erreur Database [UserRepository findByName]\n" + e);
+    const result = await pool.query(`${this.selectUser} WHERE u.name = $1`, [name]);
+    if (result.rows.length === 0) {
+      return undefined;
     }
+    const row = result.rows[0];
+    return await this.makeUserWithRelations(row);
   }
 
   async findById(id: number): Promise<User | undefined> {
-    try {
-      const result = await pool.query(`${this.selectUser} WHERE u.id = $1`, [id]);
-      if (result.rows.length === 0) {
-        return undefined;
-      }
-      const row = result.rows[0];
-      return await this.makeUserWithRelations(row);
-    } catch (e) {
-      throw new Error("Erreur Database [UserRepository findById] \n" + e);
+    const result = await pool.query(`${this.selectUser} WHERE u.id = $1`, [id]);
+    if (result.rows.length === 0) {
+      throw new ApiError(404, "Utilisateur introuvable");
     }
+    const row = result.rows[0];
+    return await this.makeUserWithRelations(row);
   }
 
   async findAll(): Promise<User[] | undefined> {
-    try {
-      const result = await pool.query(this.selectUser);
-      if (result.rows.length === 0) {
-        return undefined;
-      }
-      return await Promise.all(result.rows.map((row) => this.makeUserWithRelations(row)));
-    } catch (e) {
-      throw new Error("Erreur Database [UserRepository findAll] \n" + e);
+    const result = await pool.query(this.selectUser);
+    if (result.rows.length === 0) {
+      return undefined;
     }
+    return await Promise.all(result.rows.map((row) => this.makeUserWithRelations(row)));
   }
 
   async create(user: User): Promise<User> {
-    try {
-      const query = `WITH created AS (
-        INSERT INTO users (name, email, password, phone, picture_id, email_verified_at)
-        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id
-      ), assigned_roles AS (
-        INSERT INTO user_roles (user_id, role_id)
-        SELECT created.id, role_id FROM created CROSS JOIN unnest($7::bigint[]) AS roles(role_id)
-        ON CONFLICT DO NOTHING
-      )
-      SELECT id FROM created`;
+    const query = `WITH created AS (
+      INSERT INTO users (name, email, password, phone, picture_id, email_verified_at)
+      VALUES ($1, $2, $3, $4, $5, $6) RETURNING id
+    ), assigned_roles AS (
+      INSERT INTO user_roles (user_id, role_id)
+      SELECT created.id, role_id FROM created CROSS JOIN unnest($7::bigint[]) AS roles(role_id)
+      ON CONFLICT DO NOTHING
+    )
+    SELECT id FROM created`;
 
-      const values = [user.name, user.email, user.password, user.phone, user.picture?.id, user.email_verified_at, user.roles?.map((role) => role.id)];
+    const values = [user.name, user.email, user.password, user.phone, user.picture?.id, user.email_verified_at, user.roles?.map((role) => role.id)];
 
-      const result = await pool.query(query, values);
+    const result = await pool.query(query, values);
 
-      const row = result.rows[0];
+    const row = result.rows[0];
 
-      const saved = await this.findById(Number(row.id));
-      if (!saved) {
-        throw new Error("Utilisateur introuvable");
-      }
-      return saved;
-    } catch (e) {
-      throw new Error("Erreur Database [UserRepository create] \n" + e);
+    const saved = await this.findById(Number(row.id));
+    if (!saved) {
+      throw new ApiError(404, "Utilisateur introuvable");
     }
+    return saved;
   }
   async update(user: User): Promise<User> {
-    try {
-      const query = `WITH updated AS (
-        UPDATE users SET name = $1, email = $2, password = $3, is_public = $4, is_enable = $5,
-          phone = CASE WHEN $6 THEN $7 ELSE phone END,
-          picture_id = CASE WHEN $8 THEN $9 ELSE picture_id END,
-          email_verified_at = CASE WHEN $10 THEN $11 ELSE email_verified_at END
-        WHERE id = $12 RETURNING id
-      ), removed_roles AS (
-        DELETE FROM user_roles USING updated
-        WHERE user_roles.user_id = updated.id AND $13::bigint[] IS NOT NULL
-          AND NOT (user_roles.role_id = ANY($13))
-      ), assigned_roles AS (
-        INSERT INTO user_roles (user_id, role_id)
-        SELECT updated.id, role_id FROM updated CROSS JOIN unnest($13::bigint[]) AS roles(role_id)
-        ON CONFLICT DO NOTHING
-      )
-      SELECT id FROM updated`;
+    const query = `WITH updated AS (
+      UPDATE users SET name = $1, email = $2, password = $3, is_public = $4, is_enable = $5,
+        phone = CASE WHEN $6 THEN $7 ELSE phone END,
+        picture_id = CASE WHEN $8 THEN $9 ELSE picture_id END,
+        email_verified_at = CASE WHEN $10 THEN $11 ELSE email_verified_at END
+      WHERE id = $12 RETURNING id
+    ), removed_roles AS (
+      DELETE FROM user_roles USING updated
+      WHERE user_roles.user_id = updated.id AND $13::bigint[] IS NOT NULL
+        AND NOT (user_roles.role_id = ANY($13))
+    ), assigned_roles AS (
+      INSERT INTO user_roles (user_id, role_id)
+      SELECT updated.id, role_id FROM updated CROSS JOIN unnest($13::bigint[]) AS roles(role_id)
+      ON CONFLICT DO NOTHING
+    )
+    SELECT id FROM updated`;
 
-      const values = [
-        user.name,
-        user.email,
-        user.password,
-        user.is_public,
-        user.is_enable,
-        user.phone !== undefined,
-        user.phone,
-        user.picture !== undefined,
-        user.picture?.id,
-        user.email_verified_at !== undefined,
-        user.email_verified_at,
-        user.id,
-        user.roles?.map((role) => role.id)
-      ];
+    const values = [
+      user.name,
+      user.email,
+      user.password,
+      user.is_public,
+      user.is_enable,
+      user.phone !== undefined,
+      user.phone,
+      user.picture !== undefined,
+      user.picture?.id,
+      user.email_verified_at !== undefined,
+      user.email_verified_at,
+      user.id,
+      user.roles?.map((role) => role.id)
+    ];
 
-      const result = await pool.query(query, values);
+    const result = await pool.query(query, values);
 
-      if (result.rows.length === 0) {
-        throw new Error("Utilisateur introuvable");
-      }
-
-      const row = result.rows[0];
-
-      const saved = await this.findById(Number(row.id));
-      if (!saved) {
-        throw new Error("Utilisateur introuvable");
-      }
-      return saved;
-    } catch (e) {
-      throw new Error("Erreur Database [UserRepository update]\n" + e);
+    if (result.rows.length === 0) {
+      throw new ApiError(404, "Utilisateur introuvable");
     }
+
+    const row = result.rows[0];
+
+    const saved = await this.findById(Number(row.id));
+    if (!saved) {
+      throw new ApiError(404, "Utilisateur introuvable");
+    }
+    return saved;
   }
 
   async delete(id: number): Promise<boolean> {
-    try {
-      const query = ` DELETE FROM users WHERE id = $1 RETURNING id`;
+    const query = ` DELETE FROM users WHERE id = $1 RETURNING id`;
 
-      const result = await pool.query(query, [id]);
+    const result = await pool.query(query, [id]);
 
-      return result.rows.length > 0;
-    } catch (e) {
-      throw new Error("Erreur Database [UserRepository delete]\n" + e);
+    if (result.rows.length === 0) {
+      throw new ApiError(404, "Utilisateur introuvable ou état inchangé");
     }
+    return true;
   }
 
   async disable(id: number): Promise<boolean> {
-    try {
-      const query = ` UPDATE users SET is_enable = FALSE WHERE id = $1 AND is_enable = TRUE RETURNING id
-    `;
+    const query = ` UPDATE users SET is_enable = FALSE WHERE id = $1 AND is_enable = TRUE RETURNING id
+  `;
 
-      const result = await pool.query(query, [id]);
+    const result = await pool.query(query, [id]);
 
-      return result.rows.length > 0;
-    } catch (e) {
-      throw new Error("Erreur Database [UserRepository disable]\n" + e);
+    if (result.rows.length === 0) {
+      throw new ApiError(404, "Utilisateur introuvable ou état inchangé");
     }
+    return true;
   }
 
   async enable(id: number): Promise<boolean> {
-    try {
-      const query = ` UPDATE users SET is_enable = FALSE WHERE id = $1 AND is_enable = FALSE RETURNING id
-    `;
+    const query = ` UPDATE users SET is_enable = FALSE WHERE id = $1 AND is_enable = FALSE RETURNING id
+  `;
 
-      const result = await pool.query(query, [id]);
+    const result = await pool.query(query, [id]);
 
-      return result.rows.length > 0;
-    } catch (e) {
-      throw new Error("Erreur Database [UserRepository enable]\n" + e);
+    if (result.rows.length === 0) {
+      throw new ApiError(404, "Utilisateur introuvable ou état inchangé");
     }
+    return true;
   }
 }

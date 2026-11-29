@@ -1,3 +1,4 @@
+import { ApiError } from "../../../Utils/ApiError";
 import { Request, Response, NextFunction } from "express";
 import { injectable } from "tsyringe";
 import { WorkoutTemplate } from "../../../Domain/Entity/WorkoutTemplate";
@@ -14,8 +15,7 @@ export class WorkoutTemplateController {
       const { name, user, exercices, is_public } = req.body;
 
       if (typeof name !== "string" || !user || !Array.isArray(exercices) || typeof is_public !== "boolean") {
-        res.status(400).json({ error: "Données workout template invalides" });
-        return;
+        throw new ApiError(400, "Données workout template invalides");
       }
 
       const workoutTemplate = new WorkoutTemplate(0, name, user as User, exercices as Exercice[], is_public);
@@ -33,8 +33,7 @@ export class WorkoutTemplateController {
       const id = Number(req.params.id);
 
       if (!Number.isInteger(id) || id <= 0) {
-        res.status(400).json({ error: "id invalide" });
-        return;
+        throw new ApiError(400, "id invalide");
       }
 
       const workoutTemplate = await this.workoutTemplateService.findById(id);
@@ -61,8 +60,7 @@ export class WorkoutTemplateController {
       const { name, user, exercices, is_public } = req.body;
 
       if (typeof id !== "number" || !Number.isInteger(id) || id <= 0 || typeof name !== "string" || !user || !Array.isArray(exercices) || typeof is_public !== "boolean") {
-        res.status(400).json({ error: "Données workout template invalides" });
-        return;
+        throw new ApiError(400, "Données workout template invalides");
       }
 
       const workoutTemplate = new WorkoutTemplate(id, name, user as User, exercices as Exercice[], is_public);
@@ -80,8 +78,7 @@ export class WorkoutTemplateController {
       const id = Number(req.params.id);
 
       if (!Number.isInteger(id) || id <= 0) {
-        res.status(400).json({ error: "id invalide" });
-        return;
+        throw new ApiError(400, "id invalide");
       }
 
       const deleted = await this.workoutTemplateService.delete(id);

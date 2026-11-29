@@ -38,9 +38,7 @@ container.register(UserController, { useFactory: (c) => new UserController(c.res
 
 // ==================== EXERCICE ====================
 
-container.register<IExerciceRepository>("IExerciceRepository", {
-  useFactory: (c) => new ExerciceRepository(c.resolve<IUserRepository>("IUserRepository"))
-});
+container.register<IExerciceRepository>("IExerciceRepository", { useFactory: (c) => new ExerciceRepository(c.resolve<IUserRepository>("IUserRepository")) });
 
 container.register(ExerciceService, { useFactory: (c) => new ExerciceService(c.resolve<IExerciceRepository>("IExerciceRepository")) });
 
@@ -62,14 +60,28 @@ container.register(WorkoutTemplateController, { useFactory: (c) => new WorkoutTe
 
 // ==================== PERFORMANCE ====================
 
-container.register<IPerformanceRepository>("IPerformanceRepository", {
-  useFactory: (c) => new PerformanceRepository(c.resolve<IExerciceRepository>("IExerciceRepository"))
-});
+container.register<IPerformanceRepository>("IPerformanceRepository", { useFactory: (c) => new PerformanceRepository(c.resolve<IExerciceRepository>("IExerciceRepository")) });
 
-container.register(PerformanceService, {
-  useFactory: (c) => new PerformanceService(c.resolve<IPerformanceRepository>("IPerformanceRepository"))
-});
+container.register(PerformanceService, { useFactory: (c) => new PerformanceService(c.resolve<IPerformanceRepository>("IPerformanceRepository")) });
 
 container.register<IPerformanceService>("IPerformanceService", { useFactory: (c) => c.resolve(PerformanceService) });
 
 container.register(PerformanceController, { useFactory: (c) => new PerformanceController(c.resolve<IPerformanceService>("IPerformanceService")) });
+
+import { MuscleRepository } from "../Repository/MuscleRepository";
+import { MuscleService } from "../Service/MuscleService";
+import { MuscleController } from "../Http/Controller/MuscleController";
+
+container.register(MuscleRepository, { useFactory: (c) => new MuscleRepository() });
+container.register(MuscleService, { useFactory: (c) => new MuscleService(c.resolve(MuscleRepository)) });
+container.register(MuscleController, { useFactory: (c) => new MuscleController(c.resolve(MuscleService)) });
+
+import { WorkoutSessionRepository } from "../Repository/WorkoutSessionRepository";
+import { WorkoutSessionService } from "../Service/WorkoutSessionService";
+import { WorkoutSessionController } from "../Http/Controller/WorkoutSessionController";
+
+container.register(WorkoutSessionRepository, {
+  useFactory: (c) => new WorkoutSessionRepository(c.resolve<IUserRepository>("IUserRepository"), c.resolve<IWorkoutTemplateRepository>("IWorkoutTemplateRepository"))
+});
+container.register(WorkoutSessionService, { useFactory: (c) => new WorkoutSessionService(c.resolve(WorkoutSessionRepository)) });
+container.register(WorkoutSessionController, { useFactory: (c) => new WorkoutSessionController(c.resolve(WorkoutSessionService)) });
