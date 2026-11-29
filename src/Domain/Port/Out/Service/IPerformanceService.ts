@@ -1,9 +1,9 @@
 import { Performance } from "../../../Entity/Performance";
 
 export abstract class IPerformanceService {
-  abstract findById(id: number): Promise<Performance | undefined>;
+  abstract findById(id: number): Promise<Performance>;
   abstract findAll(): Promise<Performance[]>;
   abstract create(performance: Performance): Promise<Performance>;
-  abstract update(performance: Performance): Promise<Performance | undefined>;
+  abstract update(performance: Performance): Promise<Performance>;
   abstract delete(id: number): Promise<boolean>;
 }

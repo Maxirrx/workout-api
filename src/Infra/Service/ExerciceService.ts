@@ -15,7 +15,7 @@ export class ExerciceService implements IExerciceService {
     return this.IExerciceRepository.create(exercice);
   }
 
-  async findById(id: number): Promise<Exercice | undefined> {
+  async findById(id: number): Promise<Exercice> {
     return this.IExerciceRepository.findById(id);
   }
 

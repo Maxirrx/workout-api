@@ -36,12 +36,12 @@ export class ExerciceRepository implements IExerciceRepository {
     );
   }
 
-  async findById(id: number): Promise<Exercice | undefined> {
+  async findById(id: number): Promise<Exercice> {
     const { rows } = await pool.query(`${this.selectExercice} WHERE e.id = $1`, [id]);
     if (!rows[0]) {
       throw new ApiError(404, "Exercice introuvable");
     }
-    return rows[0] && await this.makeExercice(rows[0]);
+    return await this.makeExercice(rows[0]);
   }
 
   async findAll(): Promise<Exercice[]> {

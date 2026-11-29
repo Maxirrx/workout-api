@@ -35,9 +35,12 @@ export class userRepository implements IUserRepository {
     return user;
   }
 
-  private async findReferenceById(id: number): Promise<User | undefined> {
+  private async findReferenceById(id: number): Promise<User> {
     const { rows } = await pool.query(`${this.selectUser} WHERE u.id = $1`, [id]);
-    return rows[0] && this.makeUser(rows[0]);
+    if (!rows[0]) {
+      throw new ApiError(404, "Utilisateur introuvable");
+    }
+    return this.makeUser(rows[0]);
   }
 
   async findByEmail(email: string): Promise<User | undefined> {
@@ -58,7 +61,7 @@ export class userRepository implements IUserRepository {
     return await this.makeUserWithRelations(row);
   }
 
-  async findById(id: number): Promise<User | undefined> {
+  async findById(id: number): Promise<User> {
     const result = await pool.query(`${this.selectUser} WHERE u.id = $1`, [id]);
     if (result.rows.length === 0) {
       throw new ApiError(404, "Utilisateur introuvable");
@@ -159,7 +162,7 @@ export class userRepository implements IUserRepository {
   }
 
   async disable(id: number): Promise<boolean> {
-    const query = ` UPDATE users SET is_enable = FALSE WHERE id = $1 AND is_enable = TRUE RETURNING id
+    const query = ` UPDATE users SET is_enable = FALSE WHERE id = $1 AND is_enable = FALSE RETURNING id
   `;
 
     const result = await pool.query(query, [id]);
@@ -171,7 +174,7 @@ export class userRepository implements IUserRepository {
   }
 
   async enable(id: number): Promise<boolean> {
-    const query = ` UPDATE users SET is_enable = FALSE WHERE id = $1 AND is_enable = FALSE RETURNING id
+    const query = ` UPDATE users SET is_enable = FALSE WHERE id = $1 AND is_enable = TRUE RETURNING id
   `;
 
     const result = await pool.query(query, [id]);

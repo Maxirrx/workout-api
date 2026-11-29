@@ -1,6 +1,8 @@
 
 import "reflect-metadata";
 import express from "express";
+import swaggerUi from "swagger-ui-express";
+import openapi from "./Infra/Config/openapi";
 import { pool } from "./Infra/Config/db";
 import appRouter from "./Infra/Http/Route/app/app";
 import wmRouter from "./Infra/Http/Route/wm/wm";
@@ -10,6 +12,7 @@ const app = express();
 const PORT = 3000;
 
 app.use(express.json());
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openapi));
 app.use("/wm", wmRouter);
 app.use("/app", appRouter);
 app.use(errorHandler);
@@ -20,7 +23,8 @@ async function main(): Promise<void> {
     console.log("PostgreSQL connecté");
 
     app.listen(PORT, () => {
-      console.log(`Serveur démarré sur le port ${PORT}`);
+      console.log(`API : http://localhost:${PORT}`);
+      console.log(`Swagger : http://localhost:${PORT}/api-docs`);
     });
 
   } catch (error) {

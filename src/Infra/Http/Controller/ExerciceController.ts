@@ -30,13 +30,13 @@ export class ExerciceController {
 
   findById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const id = req.params.id;
+      const id = Number(req.params.id);
 
-      if (typeof id !== "string") {
-        throw new ApiError(400, "id invalide");
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
       }
 
-      const exercice = await this.exerciceService.findById(Number(id));
+      const exercice = await this.exerciceService.findById(id);
 
 
       res.status(200).json({ exercice });
@@ -57,9 +57,14 @@ export class ExerciceController {
 
   update = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { id, name, muscle_1, muscle_2, muscle_3, user, is_public, picture } = req.body;
+      const id = Number(req.params.id);
+      const { name, muscle_1, muscle_2, muscle_3, user, is_public, picture } = req.body;
 
-      if (id === undefined || typeof name !== "string" || !muscle_1 || !user || typeof is_public !== "boolean") {
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
+      }
+
+      if (typeof name !== "string" || !muscle_1 || !user || typeof is_public !== "boolean") {
         throw new ApiError(400, "Données exercice invalides");
       }
 
@@ -75,13 +80,13 @@ export class ExerciceController {
 
   delete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const id = req.params.id;
+      const id = Number(req.params.id);
 
-      if (typeof id !== "string") {
-        throw new ApiError(400, "id invalide");
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
       }
 
-      const deleted = await this.exerciceService.delete(Number(id));
+      const deleted = await this.exerciceService.delete(id);
 
       res.status(200).json({ deleted });
     } catch (error) {

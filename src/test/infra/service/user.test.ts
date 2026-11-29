@@ -31,7 +31,7 @@ describe("UserService", () => {
 
     repository.findByEmail.mockResolvedValue(undefined);
     repository.findByName.mockResolvedValue(undefined);
-    repository.findById.mockResolvedValue(undefined);
+    repository.findById.mockResolvedValue(user);
     repository.findAll.mockResolvedValue([]);
     repository.create.mockResolvedValue(user);
     repository.update.mockResolvedValue(user);
@@ -56,7 +56,8 @@ describe("UserService", () => {
   });
 
   test("findByID - utilisateur introuvable", async () => {
-    await expect(service.findByID(999)).resolves.toBeUndefined();
+    repository.findById.mockRejectedValue(new Error("Utilisateur introuvable"));
+    await expect(service.findByID(999)).rejects.toThrow("Utilisateur introuvable");
   });
 
   test("findAll - retourne les utilisateurs", async () => {

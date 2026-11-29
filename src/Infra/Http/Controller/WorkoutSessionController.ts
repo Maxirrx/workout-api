@@ -8,7 +8,12 @@ export class WorkoutSessionController {
 
   findById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const item = await this.service.findById(Number(req.params.id));
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
+      }
+
+      const item = await this.service.findById(id);
       res.status(200).json(item);
     } catch (error) {
       next(error);
@@ -39,12 +44,17 @@ export class WorkoutSessionController {
 
   update = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
+      }
+
       const { user, workout_template, date_of_workout, is_end, pictures } = req.body;
       const date = new Date(date_of_workout);
       if (!user || !workout_template || Number.isNaN(date.getTime()) || typeof is_end !== "boolean" || !Array.isArray(pictures)) {
         throw new ApiError(400, "Données séance invalides");
       }
-      const session = new WorkoutSession(Number(req.params.id), user, workout_template, date, is_end, pictures);
+      const session = new WorkoutSession(id, user, workout_template, date, is_end, pictures);
       const item = await this.service.update(session);
       res.status(200).json(item);
     } catch (error) {
@@ -54,7 +64,12 @@ export class WorkoutSessionController {
 
   delete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const deleted = await this.service.delete(Number(req.params.id));
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
+      }
+
+      const deleted = await this.service.delete(id);
       res.status(200).json({ deleted });
     } catch (error) {
       next(error);

@@ -18,7 +18,9 @@ API de suivi d'entraînement en TypeScript, avec Express, PostgreSQL (`pg`) et i
 
 ## Manière de procéder
 
-Lire les fichiers voisins et suivre leur écriture avant de modifier ou créer du code. Limiter les modifications à la demande et réutiliser les fonctions existantes. Éviter les fonctions, abstractions et changements de structure inutiles. Signaler et discuter les initiatives de conception qui dépassent la demande avant de les appliquer. Préserver les modifications déjà présentes dans l'espace de travail.
+Lire les fichiers voisins et suivre leur écriture avant de modifier ou créer du code. À chaque nouvelle règle ou validation, examiner les fichiers de même type et les parcours équivalents, réutiliser les mécanismes existants et appliquer la règle de manière cohérente lorsqu’elle concerne ces parcours. Limiter les modifications à la demande et réutiliser les fonctions existantes. Éviter les fonctions, abstractions et changements de structure inutiles. Signaler et discuter les initiatives de conception qui dépassent la demande avant de les appliquer. Préserver les modifications déjà présentes dans l'espace de travail.
+
+À chaque modification, vérifier si les routes ou leurs contrats HTTP changent et mettre à jour `src/Infra/Config/openapi.ts` si nécessaire. La documentation Swagger est accessible sur `/api-docs`.
 
 Pour une fonctionnalité complète, suivre son parcours depuis la route et le contrôleur jusqu'au service, au port et au repository. Ajouter les enregistrements nécessaires dans `container.ts` lorsque des dépendances sont créées. Ne pas supposer qu'un fichier vide possède déjà un comportement.
 

@@ -12,7 +12,7 @@ const router = Router();
 
 router.use("/users", userRouter);
 router.use("/exercices", exerciceRouter);
-router.use("/exercices", workoutTemplateRouter);
+router.use("/workout-templates", workoutTemplateRouter);
 router.use("/performances", performanceRouter);
 router.use("/muscles", muscleRouter);
 router.use("/workout-sessions", workoutSessionRouter);

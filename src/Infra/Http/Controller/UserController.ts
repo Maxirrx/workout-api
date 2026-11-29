@@ -47,7 +47,7 @@ export class UserController {
       const email = req.params.email;
 
       if (typeof email !== "string") {
-        throw new ApiError(400, "name invalide");
+        throw new ApiError(400, "email invalide");
       }
 
       const exists = await this.userService.findByEmail(email);
@@ -60,13 +60,13 @@ export class UserController {
 
   findById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const id = req.params.id;
+      const id = Number(req.params.id);
 
-      if (typeof id !== "string") {
-        throw new ApiError(400, "id invalide");
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
       }
 
-      const exists = await this.userService.findByID(Number(id));
+      const exists = await this.userService.findByID(id);
 
       res.status(200).json({ exists });
     } catch (error) {
@@ -86,7 +86,15 @@ export class UserController {
 
   update = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { id, name, email, password, is_public, is_enable, phone, picture } = req.body;
+      const id = Number(req.params.id);
+      const { name, email, password, is_public, is_enable, phone, picture } = req.body;
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
+      }
+      if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string") {
+        throw new ApiError(400, "Données utilisateur invalides");
+      }
+
       const user = { id, name, email, password, is_public, is_enable, phone, picture } as User;
 
       const updatedUser = await this.userService.update(user);
@@ -99,13 +107,13 @@ export class UserController {
 
   delete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const id = req.params.id;
+      const id = Number(req.params.id);
 
-      if (typeof id !== "string") {
-        throw new ApiError(400, "id invalide");
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
       }
 
-      const deleted = await this.userService.delete(Number(id));
+      const deleted = await this.userService.delete(id);
 
       res.status(200).json({ deleted });
     } catch (error) {
@@ -115,13 +123,13 @@ export class UserController {
 
   disable = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const id = req.params.id;
+      const id = Number(req.params.id);
 
-      if (typeof id !== "string") {
-        throw new ApiError(400, "id invalide");
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
       }
 
-      const disabled = await this.userService.disable(Number(id));
+      const disabled = await this.userService.disable(id);
 
       res.status(200).json({ disabled });
     } catch (error) {
@@ -131,13 +139,13 @@ export class UserController {
 
   enable = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const id = req.params.id;
+      const id = Number(req.params.id);
 
-      if (typeof id !== "string") {
-        throw new ApiError(400, "id invalide");
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
       }
 
-      const enabled = await this.userService.enable(Number(id));
+      const enabled = await this.userService.enable(id);
 
       res.status(200).json({ enabled });
     } catch (error) {

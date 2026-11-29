@@ -5,7 +5,7 @@ import { IPerformanceService } from "../../Domain/Port/Out/Service/IPerformanceS
 export class PerformanceService implements IPerformanceService {
   constructor(private readonly performanceRepository: IPerformanceRepository) {}
 
-  findById(id: number): Promise<Performance | undefined> {
+  findById(id: number): Promise<Performance> {
     return this.performanceRepository.findById(id);
   }
 
@@ -17,7 +17,7 @@ export class PerformanceService implements IPerformanceService {
     return this.performanceRepository.create(performance);
   }
 
-  update(performance: Performance): Promise<Performance | undefined> {
+  update(performance: Performance): Promise<Performance> {
     return this.performanceRepository.update(performance);
   }
 

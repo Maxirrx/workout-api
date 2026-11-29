@@ -32,8 +32,8 @@ export class WorkoutTemplateController {
     try {
       const id = Number(req.params.id);
 
-      if (!Number.isInteger(id) || id <= 0) {
-        throw new ApiError(400, "id invalide");
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
       }
 
       const workoutTemplate = await this.workoutTemplateService.findById(id);
@@ -59,7 +59,11 @@ export class WorkoutTemplateController {
       const id = Number(req.params.id);
       const { name, user, exercices, is_public } = req.body;
 
-      if (typeof id !== "number" || !Number.isInteger(id) || id <= 0 || typeof name !== "string" || !user || !Array.isArray(exercices) || typeof is_public !== "boolean") {
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
+      }
+
+      if (typeof name !== "string" || !user || !Array.isArray(exercices) || typeof is_public !== "boolean") {
         throw new ApiError(400, "Données workout template invalides");
       }
 
@@ -77,8 +81,8 @@ export class WorkoutTemplateController {
     try {
       const id = Number(req.params.id);
 
-      if (!Number.isInteger(id) || id <= 0) {
-        throw new ApiError(400, "id invalide");
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApiError(400, "Identifiant invalide", "INVALID_ID");
       }
 
       const deleted = await this.workoutTemplateService.delete(id);

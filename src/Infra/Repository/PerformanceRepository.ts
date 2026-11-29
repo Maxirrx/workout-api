@@ -57,12 +57,12 @@ export class PerformanceRepository implements IPerformanceRepository {
       row.time_seconds ?? undefined, row.rest_seconds ?? undefined, session, status);
   }
 
-  async findById(id: number): Promise<Performance | undefined> {
+  async findById(id: number): Promise<Performance> {
     const { rows } = await pool.query(`${this.selectPerformance} WHERE p.id = $1`, [id]);
     if (!rows[0]) {
       throw new ApiError(404, "Performance introuvable");
     }
-    return rows[0] && this.makePerformance(rows[0]);
+    return this.makePerformance(rows[0]);
   }
 
   async findAll(): Promise<Performance[]> {
@@ -84,7 +84,7 @@ export class PerformanceRepository implements IPerformanceRepository {
     return created;
   }
 
-  async update(performance: Performance): Promise<Performance | undefined> {
+  async update(performance: Performance): Promise<Performance> {
     const { rows } = await pool.query(
       `UPDATE performances SET workout_session_id = $1, exercise_id = $2,
        weight = $3, rep = $4, time_seconds = $5, rest_seconds = $6, status_id = CASE WHEN $7 THEN $8 ELSE status_id END

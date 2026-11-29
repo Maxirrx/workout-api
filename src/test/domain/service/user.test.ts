@@ -7,7 +7,7 @@ function makeMockRepository(overrides: Partial<IUserRepository> = {}): IUserRepo
   return {
     findByEmail: jest.fn<IUserRepository["findByEmail"]>().mockResolvedValue(undefined),
     findByName: jest.fn<IUserRepository["findByName"]>().mockResolvedValue(undefined),
-    findById: jest.fn<IUserRepository["findById"]>().mockResolvedValue(undefined),
+    findById: jest.fn<IUserRepository["findById"]>(),
     findAll: jest.fn<IUserRepository["findAll"]>().mockResolvedValue([]),
     create: jest.fn<IUserRepository["create"]>().mockImplementation(async (user: User) => user),
     update: jest.fn<IUserRepository["update"]>().mockImplementation(async (user: User) => user),

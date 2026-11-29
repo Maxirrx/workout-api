@@ -10,12 +10,12 @@ export class MuscleRepository implements IMuscleRepository {
     return new Muscle(Number(row.id), row.name);
   }
 
-  async findById(id: number): Promise<Muscle | undefined> {
+  async findById(id: number): Promise<Muscle> {
     const { rows } = await pool.query(`${this.selectMuscle} WHERE id = $1`, [id]);
     if (!rows[0]) {
       throw new ApiError(404, "Muscle introuvable");
     }
-    return rows[0] && this.makeMuscle(rows[0]);
+    return this.makeMuscle(rows[0]);
   }
 
   async findAll(): Promise<Muscle[]> {
@@ -28,7 +28,7 @@ export class MuscleRepository implements IMuscleRepository {
     return this.makeMuscle(rows[0]);
   }
 
-  async update(muscle: Muscle): Promise<Muscle | undefined> {
+  async update(muscle: Muscle): Promise<Muscle> {
     const { rows } = await pool.query(`UPDATE muscles SET name = $1 WHERE id = $2 RETURNING *`, [muscle.name, muscle.id]);
     if (!rows[0]) {
       throw new ApiError(404, "Muscle introuvable");

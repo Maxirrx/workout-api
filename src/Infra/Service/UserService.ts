@@ -25,7 +25,7 @@ export class UserService implements IUserService {
     return this.IUserRepository.findByEmail(email);
   }
 
-  async findByID(id: number): Promise<User | undefined> {
+  async findByID(id: number): Promise<User> {
     return this.IUserRepository.findById(id);
   }
 

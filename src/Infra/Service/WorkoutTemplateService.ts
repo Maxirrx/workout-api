@@ -14,11 +14,11 @@ export class WorkoutTemplateService implements IWorkoutTemplateService {
     return this.IWorkoutTemplateRepository.create(workoutTemplate);
   }
 
-  async findById(id: number): Promise<WorkoutTemplate | undefined> {
+  async findById(id: number): Promise<WorkoutTemplate> {
     return this.IWorkoutTemplateRepository.findById(id);
   }
 
-  async findAll(): Promise<WorkoutTemplate[] | undefined> {
+  async findAll(): Promise<WorkoutTemplate[]> {
     return this.IWorkoutTemplateRepository.findAll();
   }
 

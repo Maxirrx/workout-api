@@ -22,12 +22,12 @@ export class WorkoutSessionRepository implements IWorkoutSessionRepository {
     return new WorkoutSession(Number(row.id), user, template, row.date_of_workout, row.is_end, pictures);
   }
 
-  async findById(id: number): Promise<WorkoutSession | undefined> {
+  async findById(id: number): Promise<WorkoutSession> {
     const { rows } = await pool.query(`${this.selectWorkoutSession} WHERE s.id = $1`, [id]);
     if (!rows[0]) {
       throw new ApiError(404, "Séance introuvable");
     }
-    return rows[0] && this.makeWorkoutSession(rows[0]);
+    return this.makeWorkoutSession(rows[0]);
   }
 
   async findAll(): Promise<WorkoutSession[]> {
@@ -48,7 +48,7 @@ export class WorkoutSessionRepository implements IWorkoutSessionRepository {
     return created;
   }
 
-  async update(session: WorkoutSession): Promise<WorkoutSession | undefined> {
+  async update(session: WorkoutSession): Promise<WorkoutSession> {
     const { rows } = await pool.query(`WITH updated AS (
       UPDATE workout_sessions SET user_id = $1, workout_template_id = $2, date_of_workout = $3, is_end = $4
       WHERE id = $5 RETURNING id

@@ -5,9 +5,9 @@ import { IMuscleService } from "../../Domain/Port/Out/Service/IMuscleService";
 export class MuscleService implements IMuscleService {
   constructor(private readonly repository: IMuscleRepository) {}
 
-  findById(id: number): Promise<Muscle | undefined> { return this.repository.findById(id); }
+  findById(id: number): Promise<Muscle> { return this.repository.findById(id); }
   findAll(): Promise<Muscle[]> { return this.repository.findAll(); }
   create(muscle: Muscle): Promise<Muscle> { return this.repository.create(muscle); }
-  update(muscle: Muscle): Promise<Muscle | undefined> { return this.repository.update(muscle); }
+  update(muscle: Muscle): Promise<Muscle> { return this.repository.update(muscle); }
   delete(id: number): Promise<boolean> { return this.repository.delete(id); }
 }
