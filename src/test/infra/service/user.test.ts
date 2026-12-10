@@ -4,6 +4,7 @@ import { User, makeUserFaker } from "../../../Domain/Entity/User";
 import { DUserService } from "../../../Domain/Service/DUserService";
 import { IUserRepository } from "../../../Domain/Port/Out/Repository/IUserRepository";
 import { UserService } from "../../../Infra/Service/UserService";
+import { ApiError } from "../../../Utils/ApiError";
 
 
 function makeMockRepository(): jest.Mocked<IUserRepository> {
@@ -29,8 +30,8 @@ describe("UserService", () => {
     repository = makeMockRepository();
     user = makeUserFaker();
 
-    repository.findByEmail.mockResolvedValue(undefined);
-    repository.findByName.mockResolvedValue(undefined);
+    repository.findByEmail.mockRejectedValue(new ApiError(404, "Utilisateur introuvable"));
+    repository.findByName.mockRejectedValue(new ApiError(404, "Utilisateur introuvable"));
     repository.findById.mockResolvedValue(user);
     repository.findAll.mockResolvedValue([]);
     repository.create.mockResolvedValue(user);

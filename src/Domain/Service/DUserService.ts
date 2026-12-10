@@ -10,12 +10,18 @@ export class DUserService {
   async canCreateUser(user: User): Promise<void> {
     user.checkPassword();
 
-    if (await this.userRepository.findByEmail(user.email)) {
+    try {
+      await this.userRepository.findByEmail(user.email);
       throw new ApiError(409, "Il existe déjà un compte qui utilise cette adresse email", "EMAIL_ALREADY_EXISTS");
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.statusCode !== 404) throw error;
     }
 
-    if (await this.userRepository.findByName(user.name)) {
+    try {
+      await this.userRepository.findByName(user.name);
       throw new ApiError(409, "Il existe déjà un compte qui utilise ce nom", "USERNAME_ALREADY_EXISTS");
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.statusCode !== 404) throw error;
     }
   }
 }

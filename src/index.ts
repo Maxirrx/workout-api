@@ -6,6 +6,7 @@ import openapi from "./Infra/Config/openapi";
 import { pool } from "./Infra/Config/db";
 import appRouter from "./Infra/Http/Route/app/app";
 import wmRouter from "./Infra/Http/Route/wm/wm";
+import authRouter from "./Infra/Http/Route/AuthRoute";
 import { errorHandler } from "./Utils/errorHandler";
 
 const app = express();
@@ -13,6 +14,7 @@ const PORT = 3000;
 
 app.use(express.json());
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openapi));
+app.use("/auth", authRouter);
 app.use("/wm", wmRouter);
 app.use("/app", appRouter);
 app.use(errorHandler);

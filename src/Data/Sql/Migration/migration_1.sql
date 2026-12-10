@@ -65,6 +65,20 @@ CREATE TABLE auth_sessions (
 CREATE INDEX auth_sessions_user_id_idx
 ON auth_sessions(user_id);
 
+CREATE FUNCTION revoke_disabled_user_sessions() RETURNS TRIGGER
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE auth_sessions SET status = 'revoked'
+    WHERE user_id = NEW.id AND status = 'active';
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER users_revoke_sessions_on_disable
+AFTER UPDATE OF is_enable ON users FOR EACH ROW
+WHEN (OLD.is_enable AND NOT NEW.is_enable)
+EXECUTE FUNCTION revoke_disabled_user_sessions();
+
 
 -- =========================================
 -- USER ROLES

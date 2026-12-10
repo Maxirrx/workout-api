@@ -2,11 +2,12 @@ import { describe, test, expect, jest } from "@jest/globals";
 import { DUserService } from "../../../Domain/Service/DUserService";
 import { makeUserFaker, User } from "../../../Domain/Entity/User";
 import { IUserRepository } from "../../../Domain/Port/Out/Repository/IUserRepository";
+import { ApiError } from "../../../Utils/ApiError";
 
 function makeMockRepository(overrides: Partial<IUserRepository> = {}): IUserRepository {
   return {
-    findByEmail: jest.fn<IUserRepository["findByEmail"]>().mockResolvedValue(undefined),
-    findByName: jest.fn<IUserRepository["findByName"]>().mockResolvedValue(undefined),
+    findByEmail: jest.fn<IUserRepository["findByEmail"]>().mockRejectedValue(new ApiError(404, "Utilisateur introuvable")),
+    findByName: jest.fn<IUserRepository["findByName"]>().mockRejectedValue(new ApiError(404, "Utilisateur introuvable")),
     findById: jest.fn<IUserRepository["findById"]>(),
     findAll: jest.fn<IUserRepository["findAll"]>().mockResolvedValue([]),
     create: jest.fn<IUserRepository["create"]>().mockImplementation(async (user: User) => user),
@@ -34,6 +35,15 @@ describe("DUserService - canCreateUser", () => {
     const service = new DUserService(repository);
 
     await expect(service.canCreateUser(user)).rejects.toThrow("Il existe déjà un compte qui utilise cette adresse email");
+  });
+
+  test("Propage une erreur de recherche autre qu'une 404", async () => {
+    const error = new ApiError(503, "Base indisponible");
+    const repository = makeMockRepository({ findByEmail: jest.fn<IUserRepository["findByEmail"]>().mockRejectedValue(error) });
+    const service = new DUserService(repository);
+
+    await expect(service.canCreateUser(user)).rejects.toBe(error);
+    expect(repository.findByName).not.toHaveBeenCalled();
   });
 
   test("Refuse un nom déjà existant", async () => {

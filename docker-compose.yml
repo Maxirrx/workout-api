@@ -33,6 +33,9 @@ services:
       DB_USER: dev
       DB_PASSWORD: dev
       DB_NAME: workout-api
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      JWT_LIFETIME: ${JWT_LIFETIME:-15m}
+      REFRESH_TOKEN_LIFETIME: ${REFRESH_TOKEN_LIFETIME:-2592000}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

@@ -1,4 +1,5 @@
 import { ApiError } from "../../Utils/ApiError";
+import bcrypt from "bcrypt";
 import { Image } from "../../Domain/Entity/Image";
 import { Role } from "../../Domain/Entity/Role";
 import { User } from "../../Domain/Entity/User";
@@ -18,7 +19,9 @@ export class userRepository implements IUserRepository {
   private makeUser(row: Record<string, any>): User {
     const roles = (row.roles as Role[]).map((role) => new Role(Number(role.id), role.name, role.app_id));
     const picture = row.picture_id == null ? null : new Image(Number(row.picture_id), row.picture_url);
-    return new User(Number(row.id), row.name, row.email, row.password, row.is_public, row.is_enable, roles, row.phone, picture, row.email_verified_at);
+    const user = new User(Number(row.id), row.name, row.email, row.password, row.is_public, row.is_enable, roles, row.phone, picture, row.email_verified_at);
+    Object.defineProperty(user, "password", { enumerable: false });
+    return user;
   }
 
   private async makeUserWithRelations(row: Record<string, any>): Promise<User> {
@@ -44,7 +47,7 @@ export class userRepository implements IUserRepository {
   }
 
   async findByEmail(email: string): Promise<User> {
-    const result = await pool.query(`${this.selectUser} WHERE u.email = $1`, [email]);
+    const result = await pool.query(`${this.selectUser} WHERE lower(u.email) = lower($1)`, [email]);
     if (result.rows.length === 0) {
       throw new ApiError(404, "Utilisateur introuvable");
     }
@@ -79,6 +82,7 @@ export class userRepository implements IUserRepository {
   }
 
   async create(user: User): Promise<User> {
+    const passwordHash = await this.hashPassword(user.password);
     const query = `WITH created AS (
       INSERT INTO users (name, email, password, phone, picture_id, email_verified_at)
       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id
@@ -89,7 +93,7 @@ export class userRepository implements IUserRepository {
     )
     SELECT id FROM created`;
 
-    const values = [user.name, user.email, user.password, user.phone, user.picture?.id, user.email_verified_at, user.roles?.map((role) => role.id)];
+    const values = [user.name, user.email, passwordHash, user.phone, user.picture?.id, user.email_verified_at, user.roles?.map((role) => role.id)];
 
     const result = await pool.query(query, values);
 
@@ -102,6 +106,7 @@ export class userRepository implements IUserRepository {
     return saved;
   }
   async update(user: User): Promise<User> {
+    const passwordHash = await this.hashPassword(user.password);
     const query = `WITH updated AS (
       UPDATE users SET name = $1, email = $2, password = $3, is_public = $4, is_enable = $5,
         phone = CASE WHEN $6 THEN $7 ELSE phone END,
@@ -122,7 +127,7 @@ export class userRepository implements IUserRepository {
     const values = [
       user.name,
       user.email,
-      user.password,
+      passwordHash,
       user.is_public,
       user.is_enable,
       user.phone !== undefined,
@@ -162,7 +167,7 @@ export class userRepository implements IUserRepository {
   }
 
   async disable(id: number): Promise<boolean> {
-    const query = ` UPDATE users SET is_enable = FALSE WHERE id = $1 AND is_enable = FALSE RETURNING id
+    const query = ` UPDATE users SET is_enable = FALSE WHERE id = $1 AND is_enable = TRUE RETURNING id
   `;
 
     const result = await pool.query(query, [id]);
@@ -174,7 +179,7 @@ export class userRepository implements IUserRepository {
   }
 
   async enable(id: number): Promise<boolean> {
-    const query = ` UPDATE users SET is_enable = FALSE WHERE id = $1 AND is_enable = TRUE RETURNING id
+    const query = ` UPDATE users SET is_enable = TRUE WHERE id = $1 AND is_enable = FALSE RETURNING id
   `;
 
     const result = await pool.query(query, [id]);
@@ -183,5 +188,12 @@ export class userRepository implements IUserRepository {
       throw new ApiError(404, "Utilisateur introuvable ou état inchangé");
     }
     return true;
+  }
+
+  private hashPassword(password: string): Promise<string> {
+    if (Buffer.byteLength(password, "utf8") > 72) {
+      throw new ApiError(400, "Le mot de passe doit tenir dans 72 octets", "PASSWORD_TOO_LONG");
+    }
+    return bcrypt.hash(password, 12);
   }
 }

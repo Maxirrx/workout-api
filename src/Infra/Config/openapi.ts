@@ -6,6 +6,50 @@ const openapi = {
     "description": "Documentation des routes actuellement montées par Express."
   },
   "paths": {
+    "/auth/login": {
+      "post": {
+        "tags": ["Authentification"],
+        "summary": "Ouvrir une session",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "properties": { "email": { "type": "string", "format": "email" }, "password": { "type": "string", "format": "password" } },
+            "required": ["email", "password"]
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Session ouverte", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthTokens" } } } },
+          "400": { "description": "Données invalides" },
+          "401": { "description": "Identifiants invalides ou compte désactivé" },
+          "429": { "description": "Trop de tentatives de connexion" }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": ["Authentification"],
+        "summary": "Renouveler les jetons d’une session",
+        "description": "Le refresh token précédent est remplacé et la date d’expiration de la session est conservée.",
+        "requestBody": { "$ref": "#/components/requestBodies/RefreshToken" },
+        "responses": {
+          "200": { "description": "Jetons renouvelés", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthTokens" } } } },
+          "400": { "description": "Refresh token mal formé" },
+          "401": { "description": "Session invalide ou expirée" }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["Authentification"],
+        "summary": "Révoquer la session courante",
+        "requestBody": { "$ref": "#/components/requestBodies/RefreshToken" },
+        "responses": {
+          "204": { "description": "Session fermée" },
+          "400": { "description": "Refresh token mal formé" }
+        }
+      }
+    },
     "/app/v1/muscles": {
       "get": {
         "tags": [
@@ -2807,7 +2851,22 @@ const openapi = {
     }
   },
   "components": {
+    "requestBodies": {
+      "RefreshToken": {
+        "required": true,
+        "content": { "application/json": { "schema": {
+          "type": "object",
+          "properties": { "refreshToken": { "type": "string", "pattern": "^[0-9a-f]{128}$" } },
+          "required": ["refreshToken"]
+        } } }
+      }
+    },
     "schemas": {
+      "AuthTokens": {
+        "type": "object",
+        "properties": { "jwt": { "type": "string" }, "refreshToken": { "type": "string" } },
+        "required": ["jwt", "refreshToken"]
+      },
       "Image": {
         "type": "object",
         "properties": {
@@ -2854,9 +2913,6 @@ const openapi = {
             "type": "string"
           },
           "email": {
-            "type": "string"
-          },
-          "password": {
             "type": "string"
           },
           "is_public": {
