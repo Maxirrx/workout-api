@@ -21,4 +21,4 @@ COPY --from=build /app/build ./build
 
 EXPOSE 3000
 
-CMD ["node", "dist/index.js"]
+CMD ["node", "build/boot.js"]
