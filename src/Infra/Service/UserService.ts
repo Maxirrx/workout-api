@@ -34,6 +34,7 @@ export class UserService implements IUserService {
   }
 
   async update(user: User): Promise<User> {
+    new User(user.id, user.name, user.email, user.password, user.is_public, user.is_enable);
     return this.IUserRepository.update(user);
   }
 

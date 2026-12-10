@@ -76,6 +76,13 @@ describe("UserService", () => {
     expect(repository.update).toHaveBeenCalledWith(user);
   });
 
+  test("update - rejette un email invalide avant d'écrire en base", async () => {
+    user.email = "email-invalide";
+
+    await expect(service.update(user)).rejects.toMatchObject({ statusCode: 400, code: "INVALID_EMAIL" });
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
   test("delete - valide", async () => {
     await expect(service.delete(1)).resolves.toBe(true);
     expect(repository.delete).toHaveBeenCalledWith(1);
