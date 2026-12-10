@@ -43,19 +43,19 @@ export class userRepository implements IUserRepository {
     return this.makeUser(rows[0]);
   }
 
-  async findByEmail(email: string): Promise<User | undefined> {
+  async findByEmail(email: string): Promise<User> {
     const result = await pool.query(`${this.selectUser} WHERE u.email = $1`, [email]);
     if (result.rows.length === 0) {
-      return undefined;
+      throw new ApiError(404, "Utilisateur introuvable");
     }
     const row = result.rows[0];
     return await this.makeUserWithRelations(row);
   }
 
-  async findByName(name: string): Promise<User | undefined> {
+  async findByName(name: string): Promise<User> {
     const result = await pool.query(`${this.selectUser} WHERE u.name = $1`, [name]);
     if (result.rows.length === 0) {
-      return undefined;
+      throw new ApiError(404, "Utilisateur introuvable");
     }
     const row = result.rows[0];
     return await this.makeUserWithRelations(row);

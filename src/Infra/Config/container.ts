@@ -3,6 +3,8 @@ import { container } from "tsyringe";
 
 import { userRepository } from "../Repository/UserRepository";
 import { UserService } from "../Service/UserService";
+import { AuthSessionRepository } from "../Repository/AuthSessionRepository";
+import { AuthService } from "../Service/AuthService";
 import { DUserService } from "../../Domain/Service/DUserService";
 import { UserController } from "../Http/Controller/UserController";
 import { IUserService } from "../../Domain/Port/Out/Service/IUserService";
@@ -35,6 +37,9 @@ container.register(UserService, { useFactory: (c) => new UserService(c.resolve<I
 container.register("IUserService", { useFactory: (c) => c.resolve(UserService) });
 
 container.register(UserController, { useFactory: (c) => new UserController(c.resolve(UserService)) });
+
+container.register(AuthSessionRepository, { useClass: AuthSessionRepository });
+container.register(AuthService, { useFactory: (c) => new AuthService(c.resolve<IUserRepository>("IUserRepository"), c.resolve(AuthSessionRepository)) });
 
 // ==================== EXERCICE ====================
 
