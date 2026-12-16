@@ -12,6 +12,25 @@ import { errorHandler } from "./Utils/errorHandler";
 const app = express();
 const PORT = 3000;
 
+app.use((req, res, next) => {
+  const start = process.hrtime.bigint();
+  const { method, path } = req;
+
+  res.once("finish", () => {
+    const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
+    const status = res.statusCode;
+    const statusColor = status >= 500 ? 91 : status >= 400 ? 93 : status >= 300 ? 96 : 92;
+
+    const methodLabel = `\x1b[1;7;96m ${method.padEnd(7)} \x1b[0m`;
+    const statusLabel = `\x1b[1;7;${statusColor}m ${status} \x1b[0m`;
+    const durationLabel = `\x1b[1m${durationMs.toFixed(1)} ms\x1b[0m`;
+
+    console.log(`${methodLabel} ${statusLabel}  ${path}  │  ${durationLabel}`);
+  });
+
+  next();
+});
+
 app.use(express.json());
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openapi));
 app.use("/auth", authRouter);
