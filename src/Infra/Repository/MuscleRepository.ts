@@ -4,14 +4,12 @@ import { IMuscleRepository } from "../../Domain/Port/Out/Repository/IMuscleRepos
 import { pool } from "../Config/db";
 
 export class MuscleRepository implements IMuscleRepository {
-  private readonly selectMuscle: string = `SELECT * FROM muscles`;
-
   private makeMuscle(row: Record<string, any>): Muscle {
     return new Muscle(Number(row.id), row.name);
   }
 
   async findById(id: number): Promise<Muscle> {
-    const { rows } = await pool.query(`${this.selectMuscle} WHERE id = $1`, [id]);
+    const { rows } = await pool.query(`SELECT * FROM muscles WHERE id = $1`, [id]);
     if (!rows[0]) {
       throw new ApiError(404, "Muscle introuvable");
     }
@@ -19,7 +17,7 @@ export class MuscleRepository implements IMuscleRepository {
   }
 
   async findAll(): Promise<Muscle[]> {
-    const { rows } = await pool.query(`${this.selectMuscle} ORDER BY id`);
+    const { rows } = await pool.query(`SELECT * FROM muscles ORDER BY id`);
     return rows.map((row) => this.makeMuscle(row));
   }
 

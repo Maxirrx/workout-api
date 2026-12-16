@@ -1,64 +1,105 @@
+import { ExerciceRow, makeExercice } from "./ExerciceRepository";
+import { makeWorkoutSession, WorkoutSessionRow } from "./WorkoutSessionRepository";
 import { Performance } from "../../Domain/Entity/Performance";
-import { Image } from "../../Domain/Entity/Image";
 import { PerformanceStatus } from "../../Domain/Entity/PerformanceStatus";
-import { WorkoutSession } from "../../Domain/Entity/WorkoutSession";
-import { WorkoutTemplate } from "../../Domain/Entity/WorkoutTemplate";
-import { IExerciceRepository } from "../../Domain/Port/Out/Repository/IExerciceRepository";
 import { IPerformanceRepository } from "../../Domain/Port/Out/Repository/IPerformanceRepository";
 import { ApiError } from "../../Utils/ApiError";
 import { pool } from "../Config/db";
-import { userRepository } from "./UserRepository";
+
+interface PerformanceRow {
+  id: string;
+  exercise: ExerciceRow;
+  session: WorkoutSessionRow;
+  weight: string | null;
+  rep: number | null;
+  time_seconds: number | null;
+  rest_seconds: number | null;
+  status_id: string | null;
+  status_name: string;
+}
 
 export class PerformanceRepository implements IPerformanceRepository {
-  constructor(private readonly exerciceRepository: IExerciceRepository, private readonly users = new userRepository()) {}
-
-  private readonly selectPerformance: string = `SELECT p.*, s.date_of_workout, s.is_end, t.id AS template_id,
-              t.name AS template_name, t.is_public AS template_is_public,
-              s.user_id AS session_user_id, t.user_id AS template_user_id, ps.name AS status_name,
-              ARRAY(SELECT json_build_object('id', i.id::text, 'url', i.url)
-                    FROM workout_session_images si JOIN images i ON i.id = si.image_id
-                    WHERE si.workout_session_id = s.id ORDER BY i.id) AS pictures,
-              ARRAY(SELECT exercise_id FROM workout_template_exercises
-                    WHERE workout_template_id = t.id ORDER BY position) AS template_exercise_ids
-       FROM performances p
-       JOIN workout_sessions s ON s.id = p.workout_session_id
-       JOIN workout_templates t ON t.id = s.workout_template_id
-       LEFT JOIN performance_statuses ps ON ps.id = p.status_id`;
-
-  private async makePerformance(row: Record<string, any>): Promise<Performance> {
-    const exercice = await this.exerciceRepository.findById(row.exercise_id);
-    if (!exercice) {
-      throw new ApiError(404, "Exercice introuvable");
-    }
-
-    const templateExercices = await Promise.all((row.template_exercise_ids as string[]).map(async (exerciseId) => {
-      const templateExercice = await this.exerciceRepository.findById(Number(exerciseId));
-      if (!templateExercice) {
-        throw new ApiError(404, "Exercice du modèle introuvable");
-      }
-      return templateExercice;
-    }));
-
-    const [sessionUser, templateUser] = await Promise.all([
-      this.users.findById(Number(row.session_user_id)),
-      this.users.findById(Number(row.template_user_id))
-    ]);
-
-    if (!sessionUser || !templateUser) {
-      throw new ApiError(404, "Utilisateur introuvable");
-    }
-
-    const pictures = (row.pictures as { id: string; url: string }[]).map((picture) => new Image(Number(picture.id), picture.url));
+  private makePerformance(row: PerformanceRow): Performance {
     const status = row.status_id == null ? null : new PerformanceStatus(Number(row.status_id), row.status_name);
-    const template = new WorkoutTemplate(Number(row.template_id), row.template_name, templateUser, templateExercices, row.template_is_public);
-    const session = new WorkoutSession(Number(row.workout_session_id), sessionUser, template, row.date_of_workout, row.is_end, pictures);
-
-    return new Performance(Number(row.id), exercice, row.weight === null ? undefined : Number(row.weight), row.rep ?? undefined,
-      row.time_seconds ?? undefined, row.rest_seconds ?? undefined, session, status);
+    return new Performance(Number(row.id), makeExercice(row.exercise), row.weight === null ? undefined : Number(row.weight),
+      row.rep ?? undefined, row.time_seconds ?? undefined, row.rest_seconds ?? undefined, makeWorkoutSession(row.session), status);
   }
 
   async findById(id: number): Promise<Performance> {
-    const { rows } = await pool.query(`${this.selectPerformance} WHERE p.id = $1`, [id]);
+    const { rows } = await pool.query<PerformanceRow>(`
+      WITH user_references AS NOT MATERIALIZED (
+        SELECT u.*, i.url AS picture_url,
+          ARRAY(SELECT json_build_object('id', r.id::text, 'name', r.name, 'app_id', r.app_id)
+            FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+            WHERE ur.user_id = u.id ORDER BY r.id) AS roles
+        FROM users u LEFT JOIN images i ON i.id = u.picture_id
+      ),
+      exercise_references AS NOT MATERIALIZED (
+        SELECT e.*, m1.name AS muscle_1_name, m2.name AS muscle_2_name,
+          m3.name AS muscle_3_name, i.url AS picture_url, row_to_json(u) AS exercise_user
+        FROM exercises e
+        JOIN user_references u ON u.id = e.user_id
+        JOIN muscles m1 ON m1.id = e.muscle_1_id
+        LEFT JOIN muscles m2 ON m2.id = e.muscle_2_id
+        LEFT JOIN muscles m3 ON m3.id = e.muscle_3_id
+        LEFT JOIN images i ON i.id = e.picture_id
+      ),
+      template_references AS NOT MATERIALIZED (
+        SELECT t.*, row_to_json(u) AS template_user,
+          COALESCE((SELECT json_agg(row_to_json(e) ORDER BY te.position)
+            FROM workout_template_exercises te JOIN exercise_references e ON e.id = te.exercise_id
+            WHERE te.workout_template_id = t.id), '[]'::json) AS exercises
+        FROM workout_templates t JOIN user_references u ON u.id = t.user_id
+      ),
+      users_with_relations AS NOT MATERIALIZED (
+        SELECT u.*,
+          COALESCE((SELECT json_agg(row_to_json(friend) ORDER BY f.created_at, f.friend_id)
+            FROM friends f JOIN user_references friend ON friend.id = f.friend_id
+            WHERE f.user_id = u.id), '[]'::json) AS friends,
+          COALESCE((SELECT json_agg(row_to_json(t) ORDER BY f.created_at, f.workout_template_id)
+            FROM favorites f JOIN template_references t ON t.id = f.workout_template_id
+            WHERE f.user_id = u.id), '[]'::json) AS favorites
+        FROM user_references u
+      ),
+      exercises_with_relations AS NOT MATERIALIZED (
+        SELECT e.*, m1.name AS muscle_1_name, m2.name AS muscle_2_name,
+          m3.name AS muscle_3_name, i.url AS picture_url, row_to_json(u) AS exercise_user
+        FROM exercises e
+        JOIN users_with_relations u ON u.id = e.user_id
+        JOIN muscles m1 ON m1.id = e.muscle_1_id
+        LEFT JOIN muscles m2 ON m2.id = e.muscle_2_id
+        LEFT JOIN muscles m3 ON m3.id = e.muscle_3_id
+        LEFT JOIN images i ON i.id = e.picture_id
+      ),
+      templates_with_relations AS NOT MATERIALIZED (
+        SELECT t.*, row_to_json(u) AS template_user,
+          COALESCE((SELECT json_agg(row_to_json(e) ORDER BY te.position)
+            FROM workout_template_exercises te JOIN exercises_with_relations e ON e.id = te.exercise_id
+            WHERE te.workout_template_id = t.id), '[]'::json) AS exercises
+        FROM workout_templates t JOIN users_with_relations u ON u.id = t.user_id
+      ),
+      sessions_with_relations AS NOT MATERIALIZED (
+        SELECT s.*, row_to_json(u) AS session_user, row_to_json(t) AS workout_template,
+          COALESCE((SELECT json_agg(json_build_object('id', i.id::text, 'url', i.url) ORDER BY i.id)
+            FROM workout_session_images si JOIN images i ON i.id = si.image_id
+            WHERE si.workout_session_id = s.id), '[]'::json) AS pictures
+        FROM workout_sessions s
+        JOIN users_with_relations u ON u.id = s.user_id
+        JOIN templates_with_relations t ON t.id = s.workout_template_id
+      ),
+      performance_exercises AS NOT MATERIALIZED (
+        SELECT e.id, row_to_json(e) AS exercise FROM exercises_with_relations e
+      ),
+      performance_sessions AS NOT MATERIALIZED (
+        SELECT s.id, row_to_json(s) AS session FROM sessions_with_relations s
+      )
+      SELECT p.*, ps.name AS status_name, e.exercise, s.session
+      FROM performances p
+      JOIN performance_exercises e ON e.id = p.exercise_id
+      JOIN performance_sessions s ON s.id = p.workout_session_id
+      LEFT JOIN performance_statuses ps ON ps.id = p.status_id
+      WHERE p.id = $1
+    `, [id]);
     if (!rows[0]) {
       throw new ApiError(404, "Performance introuvable");
     }
@@ -66,8 +107,81 @@ export class PerformanceRepository implements IPerformanceRepository {
   }
 
   async findAll(): Promise<Performance[]> {
-    const { rows } = await pool.query(`${this.selectPerformance} ORDER BY p.id`);
-    return Promise.all(rows.map((row) => this.makePerformance(row)));
+    const { rows } = await pool.query<PerformanceRow>(`
+      WITH user_references AS MATERIALIZED (
+        SELECT u.*, i.url AS picture_url,
+          ARRAY(SELECT json_build_object('id', r.id::text, 'name', r.name, 'app_id', r.app_id)
+            FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+            WHERE ur.user_id = u.id ORDER BY r.id) AS roles
+        FROM users u LEFT JOIN images i ON i.id = u.picture_id
+      ),
+      exercise_references AS MATERIALIZED (
+        SELECT e.*, m1.name AS muscle_1_name, m2.name AS muscle_2_name,
+          m3.name AS muscle_3_name, i.url AS picture_url, row_to_json(u) AS exercise_user
+        FROM exercises e
+        JOIN user_references u ON u.id = e.user_id
+        JOIN muscles m1 ON m1.id = e.muscle_1_id
+        LEFT JOIN muscles m2 ON m2.id = e.muscle_2_id
+        LEFT JOIN muscles m3 ON m3.id = e.muscle_3_id
+        LEFT JOIN images i ON i.id = e.picture_id
+      ),
+      template_references AS MATERIALIZED (
+        SELECT t.*, row_to_json(u) AS template_user,
+          COALESCE((SELECT json_agg(row_to_json(e) ORDER BY te.position)
+            FROM workout_template_exercises te JOIN exercise_references e ON e.id = te.exercise_id
+            WHERE te.workout_template_id = t.id), '[]'::json) AS exercises
+        FROM workout_templates t JOIN user_references u ON u.id = t.user_id
+      ),
+      users_with_relations AS MATERIALIZED (
+        SELECT u.*,
+          COALESCE((SELECT json_agg(row_to_json(friend) ORDER BY f.created_at, f.friend_id)
+            FROM friends f JOIN user_references friend ON friend.id = f.friend_id
+            WHERE f.user_id = u.id), '[]'::json) AS friends,
+          COALESCE((SELECT json_agg(row_to_json(t) ORDER BY f.created_at, f.workout_template_id)
+            FROM favorites f JOIN template_references t ON t.id = f.workout_template_id
+            WHERE f.user_id = u.id), '[]'::json) AS favorites
+        FROM user_references u
+      ),
+      exercises_with_relations AS MATERIALIZED (
+        SELECT e.*, m1.name AS muscle_1_name, m2.name AS muscle_2_name,
+          m3.name AS muscle_3_name, i.url AS picture_url, row_to_json(u) AS exercise_user
+        FROM exercises e
+        JOIN users_with_relations u ON u.id = e.user_id
+        JOIN muscles m1 ON m1.id = e.muscle_1_id
+        LEFT JOIN muscles m2 ON m2.id = e.muscle_2_id
+        LEFT JOIN muscles m3 ON m3.id = e.muscle_3_id
+        LEFT JOIN images i ON i.id = e.picture_id
+      ),
+      templates_with_relations AS MATERIALIZED (
+        SELECT t.*, row_to_json(u) AS template_user,
+          COALESCE((SELECT json_agg(row_to_json(e) ORDER BY te.position)
+            FROM workout_template_exercises te JOIN exercises_with_relations e ON e.id = te.exercise_id
+            WHERE te.workout_template_id = t.id), '[]'::json) AS exercises
+        FROM workout_templates t JOIN users_with_relations u ON u.id = t.user_id
+      ),
+      sessions_with_relations AS MATERIALIZED (
+        SELECT s.*, row_to_json(u) AS session_user, row_to_json(t) AS workout_template,
+          COALESCE((SELECT json_agg(json_build_object('id', i.id::text, 'url', i.url) ORDER BY i.id)
+            FROM workout_session_images si JOIN images i ON i.id = si.image_id
+            WHERE si.workout_session_id = s.id), '[]'::json) AS pictures
+        FROM workout_sessions s
+        JOIN users_with_relations u ON u.id = s.user_id
+        JOIN templates_with_relations t ON t.id = s.workout_template_id
+      ),
+      performance_exercises AS MATERIALIZED (
+        SELECT e.id, row_to_json(e) AS exercise FROM exercises_with_relations e
+      ),
+      performance_sessions AS MATERIALIZED (
+        SELECT s.id, row_to_json(s) AS session FROM sessions_with_relations s
+      )
+      SELECT p.*, ps.name AS status_name, e.exercise, s.session
+      FROM performances p
+      JOIN performance_exercises e ON e.id = p.exercise_id
+      JOIN performance_sessions s ON s.id = p.workout_session_id
+      LEFT JOIN performance_statuses ps ON ps.id = p.status_id
+      ORDER BY p.id
+    `);
+    return rows.map((row) => this.makePerformance(row));
   }
 
   async create(performance: Performance): Promise<Performance> {

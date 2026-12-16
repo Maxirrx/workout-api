@@ -1,84 +1,215 @@
-import { ApiError } from "../../Utils/ApiError";
+import { makeWorkoutTemplate, WorkoutTemplateRow } from "./WorkoutTemplateRepository";
 import bcrypt from "bcrypt";
 import { Image } from "../../Domain/Entity/Image";
 import { Role } from "../../Domain/Entity/Role";
 import { User } from "../../Domain/Entity/User";
 import { IUserRepository } from "../../Domain/Port/Out/Repository/IUserRepository";
+import { ApiError } from "../../Utils/ApiError";
 import { pool } from "../Config/db";
 
-import { ExerciceRepository } from "./ExerciceRepository";
-import { WorkoutTemplateRepository } from "./WorkoutTemplateRepository";
+type DatabaseId = string | number;
+
+export interface UserRow {
+  id: DatabaseId;
+  name: string;
+  email: string;
+  password: string;
+  is_public: boolean;
+  is_enable: boolean;
+  roles: Array<Omit<Role, "id"> & { id: DatabaseId }>;
+  phone: string | null;
+  picture_id: DatabaseId | null;
+  picture_url: string;
+  email_verified_at: Date | string | null;
+  friends?: UserRow[];
+  favorites?: WorkoutTemplateRow[];
+}
 
 export class userRepository implements IUserRepository {
-  private readonly selectUser: string = `SELECT u.*, i.url AS picture_url,
-    ARRAY(SELECT json_build_object('id', r.id::text, 'name', r.name, 'app_id', r.app_id)
-      FROM user_roles ur JOIN roles r ON r.id = ur.role_id
-      WHERE ur.user_id = u.id ORDER BY r.id) AS roles
-    FROM users u LEFT JOIN images i ON i.id = u.picture_id`;
-
-  private makeUser(row: Record<string, any>): User {
-    const roles = (row.roles as Role[]).map((role) => new Role(Number(role.id), role.name, role.app_id));
-    const picture = row.picture_id == null ? null : new Image(Number(row.picture_id), row.picture_url);
-    const user = new User(Number(row.id), row.name, row.email, row.password, row.is_public, row.is_enable, roles, row.phone, picture, row.email_verified_at);
-    Object.defineProperty(user, "password", { enumerable: false });
-    return user;
-  }
-
-  private async makeUserWithRelations(row: Record<string, any>): Promise<User> {
-    const user = this.makeUser(row);
-    const users = { findById: (id: number) => this.findReferenceById(id) };
-    const templates = new WorkoutTemplateRepository(users, new ExerciceRepository(users));
-    const [friends, favorites] = await Promise.all([
-      pool.query(`${this.selectUser} JOIN friends f ON f.friend_id = u.id WHERE f.user_id = $1 ORDER BY f.created_at, u.id`, [user.id]),
-      pool.query("SELECT workout_template_id FROM favorites WHERE user_id = $1 ORDER BY created_at, workout_template_id", [user.id])
-    ]);
-
-    user.friends = friends.rows.map((friend) => this.makeUser(friend));
-    user.favorites = await Promise.all(favorites.rows.map((favorite) => templates.findById(Number(favorite.workout_template_id))));
-    return user;
-  }
-
-  private async findReferenceById(id: number): Promise<User> {
-    const { rows } = await pool.query(`${this.selectUser} WHERE u.id = $1`, [id]);
-    if (!rows[0]) {
-      throw new ApiError(404, "Utilisateur introuvable");
-    }
-    return this.makeUser(rows[0]);
-  }
-
   async findByEmail(email: string): Promise<User> {
-    const result = await pool.query(`${this.selectUser} WHERE lower(u.email) = lower($1)`, [email]);
+    const result = await pool.query<UserRow>(`
+      WITH user_references AS NOT MATERIALIZED (
+        SELECT u.*, i.url AS picture_url,
+          ARRAY(SELECT json_build_object('id', r.id::text, 'name', r.name, 'app_id', r.app_id)
+            FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+            WHERE ur.user_id = u.id ORDER BY r.id) AS roles
+        FROM users u LEFT JOIN images i ON i.id = u.picture_id
+      ),
+      exercise_references AS NOT MATERIALIZED (
+        SELECT e.*, m1.name AS muscle_1_name, m2.name AS muscle_2_name,
+          m3.name AS muscle_3_name, i.url AS picture_url, row_to_json(u) AS exercise_user
+        FROM exercises e
+        JOIN user_references u ON u.id = e.user_id
+        JOIN muscles m1 ON m1.id = e.muscle_1_id
+        LEFT JOIN muscles m2 ON m2.id = e.muscle_2_id
+        LEFT JOIN muscles m3 ON m3.id = e.muscle_3_id
+        LEFT JOIN images i ON i.id = e.picture_id
+      ),
+      template_references AS NOT MATERIALIZED (
+        SELECT t.*, row_to_json(u) AS template_user,
+          COALESCE((SELECT json_agg(row_to_json(e) ORDER BY te.position)
+            FROM workout_template_exercises te JOIN exercise_references e ON e.id = te.exercise_id
+            WHERE te.workout_template_id = t.id), '[]'::json) AS exercises
+        FROM workout_templates t JOIN user_references u ON u.id = t.user_id
+      ),
+      users_with_relations AS NOT MATERIALIZED (
+        SELECT u.*,
+          COALESCE((SELECT json_agg(row_to_json(friend) ORDER BY f.created_at, f.friend_id)
+            FROM friends f JOIN user_references friend ON friend.id = f.friend_id
+            WHERE f.user_id = u.id), '[]'::json) AS friends,
+          COALESCE((SELECT json_agg(row_to_json(t) ORDER BY f.created_at, f.workout_template_id)
+            FROM favorites f JOIN template_references t ON t.id = f.workout_template_id
+            WHERE f.user_id = u.id), '[]'::json) AS favorites
+        FROM user_references u
+      )
+      SELECT u.*
+      FROM users_with_relations u
+      WHERE lower(u.email) = lower($1)
+    `, [email]);
     if (result.rows.length === 0) {
       throw new ApiError(404, "Utilisateur introuvable");
     }
     const row = result.rows[0];
-    return await this.makeUserWithRelations(row);
+    return makeUser(row);
   }
 
   async findByName(name: string): Promise<User> {
-    const result = await pool.query(`${this.selectUser} WHERE u.name = $1`, [name]);
+    const result = await pool.query<UserRow>(`
+      WITH user_references AS NOT MATERIALIZED (
+        SELECT u.*, i.url AS picture_url,
+          ARRAY(SELECT json_build_object('id', r.id::text, 'name', r.name, 'app_id', r.app_id)
+            FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+            WHERE ur.user_id = u.id ORDER BY r.id) AS roles
+        FROM users u LEFT JOIN images i ON i.id = u.picture_id
+      ),
+      exercise_references AS NOT MATERIALIZED (
+        SELECT e.*, m1.name AS muscle_1_name, m2.name AS muscle_2_name,
+          m3.name AS muscle_3_name, i.url AS picture_url, row_to_json(u) AS exercise_user
+        FROM exercises e
+        JOIN user_references u ON u.id = e.user_id
+        JOIN muscles m1 ON m1.id = e.muscle_1_id
+        LEFT JOIN muscles m2 ON m2.id = e.muscle_2_id
+        LEFT JOIN muscles m3 ON m3.id = e.muscle_3_id
+        LEFT JOIN images i ON i.id = e.picture_id
+      ),
+      template_references AS NOT MATERIALIZED (
+        SELECT t.*, row_to_json(u) AS template_user,
+          COALESCE((SELECT json_agg(row_to_json(e) ORDER BY te.position)
+            FROM workout_template_exercises te JOIN exercise_references e ON e.id = te.exercise_id
+            WHERE te.workout_template_id = t.id), '[]'::json) AS exercises
+        FROM workout_templates t JOIN user_references u ON u.id = t.user_id
+      ),
+      users_with_relations AS NOT MATERIALIZED (
+        SELECT u.*,
+          COALESCE((SELECT json_agg(row_to_json(friend) ORDER BY f.created_at, f.friend_id)
+            FROM friends f JOIN user_references friend ON friend.id = f.friend_id
+            WHERE f.user_id = u.id), '[]'::json) AS friends,
+          COALESCE((SELECT json_agg(row_to_json(t) ORDER BY f.created_at, f.workout_template_id)
+            FROM favorites f JOIN template_references t ON t.id = f.workout_template_id
+            WHERE f.user_id = u.id), '[]'::json) AS favorites
+        FROM user_references u
+      )
+      SELECT u.*
+      FROM users_with_relations u
+      WHERE u.name = $1
+    `, [name]);
     if (result.rows.length === 0) {
       throw new ApiError(404, "Utilisateur introuvable");
     }
     const row = result.rows[0];
-    return await this.makeUserWithRelations(row);
+    return makeUser(row);
   }
 
   async findById(id: number): Promise<User> {
-    const result = await pool.query(`${this.selectUser} WHERE u.id = $1`, [id]);
+    const result = await pool.query<UserRow>(`
+      WITH user_references AS NOT MATERIALIZED (
+        SELECT u.*, i.url AS picture_url,
+          ARRAY(SELECT json_build_object('id', r.id::text, 'name', r.name, 'app_id', r.app_id)
+            FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+            WHERE ur.user_id = u.id ORDER BY r.id) AS roles
+        FROM users u LEFT JOIN images i ON i.id = u.picture_id
+      ),
+      exercise_references AS NOT MATERIALIZED (
+        SELECT e.*, m1.name AS muscle_1_name, m2.name AS muscle_2_name,
+          m3.name AS muscle_3_name, i.url AS picture_url, row_to_json(u) AS exercise_user
+        FROM exercises e
+        JOIN user_references u ON u.id = e.user_id
+        JOIN muscles m1 ON m1.id = e.muscle_1_id
+        LEFT JOIN muscles m2 ON m2.id = e.muscle_2_id
+        LEFT JOIN muscles m3 ON m3.id = e.muscle_3_id
+        LEFT JOIN images i ON i.id = e.picture_id
+      ),
+      template_references AS NOT MATERIALIZED (
+        SELECT t.*, row_to_json(u) AS template_user,
+          COALESCE((SELECT json_agg(row_to_json(e) ORDER BY te.position)
+            FROM workout_template_exercises te JOIN exercise_references e ON e.id = te.exercise_id
+            WHERE te.workout_template_id = t.id), '[]'::json) AS exercises
+        FROM workout_templates t JOIN user_references u ON u.id = t.user_id
+      ),
+      users_with_relations AS NOT MATERIALIZED (
+        SELECT u.*,
+          COALESCE((SELECT json_agg(row_to_json(friend) ORDER BY f.created_at, f.friend_id)
+            FROM friends f JOIN user_references friend ON friend.id = f.friend_id
+            WHERE f.user_id = u.id), '[]'::json) AS friends,
+          COALESCE((SELECT json_agg(row_to_json(t) ORDER BY f.created_at, f.workout_template_id)
+            FROM favorites f JOIN template_references t ON t.id = f.workout_template_id
+            WHERE f.user_id = u.id), '[]'::json) AS favorites
+        FROM user_references u
+      )
+      SELECT u.*
+      FROM users_with_relations u
+      WHERE u.id = $1
+    `, [id]);
     if (result.rows.length === 0) {
       throw new ApiError(404, "Utilisateur introuvable");
     }
     const row = result.rows[0];
-    return await this.makeUserWithRelations(row);
+    return makeUser(row);
   }
 
   async findAll(): Promise<User[] | undefined> {
-    const result = await pool.query(this.selectUser);
+    const result = await pool.query<UserRow>(`
+      WITH user_references AS MATERIALIZED (
+        SELECT u.*, i.url AS picture_url,
+          ARRAY(SELECT json_build_object('id', r.id::text, 'name', r.name, 'app_id', r.app_id)
+            FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+            WHERE ur.user_id = u.id ORDER BY r.id) AS roles
+        FROM users u LEFT JOIN images i ON i.id = u.picture_id
+      ),
+      exercise_references AS MATERIALIZED (
+        SELECT e.*, m1.name AS muscle_1_name, m2.name AS muscle_2_name,
+          m3.name AS muscle_3_name, i.url AS picture_url, row_to_json(u) AS exercise_user
+        FROM exercises e
+        JOIN user_references u ON u.id = e.user_id
+        JOIN muscles m1 ON m1.id = e.muscle_1_id
+        LEFT JOIN muscles m2 ON m2.id = e.muscle_2_id
+        LEFT JOIN muscles m3 ON m3.id = e.muscle_3_id
+        LEFT JOIN images i ON i.id = e.picture_id
+      ),
+      template_references AS MATERIALIZED (
+        SELECT t.*, row_to_json(u) AS template_user,
+          COALESCE((SELECT json_agg(row_to_json(e) ORDER BY te.position)
+            FROM workout_template_exercises te JOIN exercise_references e ON e.id = te.exercise_id
+            WHERE te.workout_template_id = t.id), '[]'::json) AS exercises
+        FROM workout_templates t JOIN user_references u ON u.id = t.user_id
+      ),
+      users_with_relations AS MATERIALIZED (
+        SELECT u.*,
+          COALESCE((SELECT json_agg(row_to_json(friend) ORDER BY f.created_at, f.friend_id)
+            FROM friends f JOIN user_references friend ON friend.id = f.friend_id
+            WHERE f.user_id = u.id), '[]'::json) AS friends,
+          COALESCE((SELECT json_agg(row_to_json(t) ORDER BY f.created_at, f.workout_template_id)
+            FROM favorites f JOIN template_references t ON t.id = f.workout_template_id
+            WHERE f.user_id = u.id), '[]'::json) AS favorites
+        FROM user_references u
+      )
+      SELECT u.*
+      FROM users_with_relations u
+    `);
     if (result.rows.length === 0) {
       return undefined;
     }
-    return await Promise.all(result.rows.map((row) => this.makeUserWithRelations(row)));
+    return result.rows.map(makeUser);
   }
 
   async create(user: User): Promise<User> {
@@ -196,4 +327,15 @@ export class userRepository implements IUserRepository {
     }
     return bcrypt.hash(password, 12);
   }
+}
+
+export function makeUser(row: UserRow): User {
+  const roles = row.roles.map((role) => new Role(Number(role.id), role.name, role.app_id));
+  const picture = row.picture_id == null ? null : new Image(Number(row.picture_id), row.picture_url);
+  const emailVerifiedAt = typeof row.email_verified_at === "string" ? new Date(row.email_verified_at) : row.email_verified_at;
+  const user = new User(Number(row.id), row.name, row.email, row.password, row.is_public, row.is_enable, roles, row.phone, picture, emailVerifiedAt);
+  Object.defineProperty(user, "password", { enumerable: false });
+  user.friends = row.friends?.map(makeUser) ?? [];
+  user.favorites = row.favorites?.map(makeWorkoutTemplate) ?? [];
+  return user;
 }
